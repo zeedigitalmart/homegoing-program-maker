@@ -1957,12 +1957,14 @@ let panel="";
 if(_dlChoice==="online")panel=`<div class="dlcard main" id="dlRecommended">
 <h3>The memorial book</h3>
 <p>One file to send to family. They tap it, the cover fills their phone, and they turn the pages under their own finger. It works offline and never expires.</p>
-<button class="btn gold dlbtn big" data-book="1">⬇ &nbsp;Download the memorial book</button></div>`;
+<button class="btn gold dlbtn big" data-book="1">${isAppleMobile()?"💌 &nbsp;Make the memorial book":"⬇ &nbsp;Download the memorial book"}</button>
+${isAppleMobile()?`<p class="hint" style="margin:10px 0 0">On iPhone: tap the button to make it, then tap <b>Save the book to Files</b> below and choose <b>Download</b> when Safari asks. It will be in <b>Files → Downloads</b>.</p>`:""}</div>`;
 else if(_dlChoice==="print")panel=`<div class="dlcard main" id="dlRecommended">
 <h3>Print PDF — pages 1, 2, 3, 4</h3>
 <p>The four pages in simple order: 1 cover, 2 life story, 3 order of service, 4 back page. One page per PDF page at the true finished size (${finished}).</p>
 ${SEL("paper","Paper size",[["letter","US Letter — USA"],["a4","A4 — UK & most countries"]])}
-<button class="btn gold dlbtn big" data-dl="print" style="margin-top:12px">⬇ &nbsp;Download Print PDF</button>
+<button class="btn gold dlbtn big" data-dl="print" style="margin-top:12px">${isAppleMobile()?"🖨 &nbsp;Make the Print PDF":"⬇ &nbsp;Download Print PDF"}</button>
+${isAppleMobile()?`<p class="hint" style="margin:10px 0 0">On iPhone: tap the button to make it, then tap <b>Save the Print PDF to Files</b> below and choose <b>Download</b> when Safari asks. It will be in <b>Files → Downloads</b>.</p>`:""}
 <p class="hint" style="margin:10px 0 0">Print at <b>Actual size / 100%</b>, not “Fit”.</p></div>`;
 return `<h2>Download your program</h2><p class="sub">How will you use it?</p>
 ${S.sample?`<div class="warn" style="display:block">This still contains the <b>example information</b>. Go back one step and tap “Use My Own Information” first if you haven't yet.</div>`:""}
@@ -1984,7 +1986,7 @@ if(_samplePending)return;
 S[k]=el.value;S.sample=S.sample&&["paper","mode"].includes(k);
 if(["heading","verse","paper","mode","frame"].includes(k))render();else renderPreview()});
 const mp=$("#morePhotos");if(mp)mp.ontoggle=()=>{_morePhotos=mp.open};
-$$("[data-dlchoice]").forEach(b=>b.onclick=()=>{_dlChoice=b.dataset.dlchoice;render();
+$$("[data-dlchoice]").forEach(b=>b.onclick=()=>{_dlChoice=b.dataset.dlchoice;_pendingFile=null;render();
 requestAnimationFrame(()=>{const r=$("#dlRecommended");if(r)r.scrollIntoView({behavior:"smooth",block:"nearest"})})});
 $$("[data-dl]").forEach(b=>b.onclick=()=>downloadPDF(b.dataset.dl));
 $$("[data-book]").forEach(b=>b.onclick=downloadKeepsake);
@@ -2047,9 +2049,10 @@ if(hasUserContent()&&!confirm("Start a new, blank program? The unsaved informati
 _stash=null;S=blankState();step=1;curPage=0;render()}}
 PHOTO_SLOTS.forEach(k=>{const suf=k==="photo"?"":k.slice(5);
 $("#photo"+suf+"File").onchange=e=>{handlePhotoFile(k,e.target.files[0],"photo"+suf+"Warn");e.target.value=""}});
-function saveProject(){const a=document.createElement("a");
-a.href=URL.createObjectURL(new Blob([JSON.stringify({app:"homegoing-4page",version:3,savedAt:new Date().toISOString(),state:S},null,1)],{type:"application/json"}));
-a.download=(dispName().replace(/[^\w ]/g,"").trim()||"Memorial")+" program project.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+function saveProject(){
+const blob=new Blob([JSON.stringify({app:"homegoing-4page",version:3,savedAt:new Date().toISOString(),state:S},null,1)],{type:"application/json"});
+const filename=(dispName().replace(/[^\w ]/g,"").trim()||"Memorial")+" program project.json";
+saveBlob(blob,filename)}
 $("#saveBtn").onclick=saveProject;$("#openBtn").onclick=()=>$("#projFile").click();
 $("#projFile").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
 if(f.size>40000000){alert("That file is far too large to be a project from this maker.");return}
@@ -2252,13 +2255,15 @@ items=canvases.map(c=>({canvas:c,wIn:pd.w,hIn:pd.h}));
 filename=name+" - Memorial Program (Print).pdf";
 }
 const blob=buildPDF(items,filename.replace(/\.pdf$/,""));
-const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=filename;a.click();
-setTimeout(()=>URL.revokeObjectURL(a.href),8000);
-say(kind==="booklet"
+const doneHTML=(kind==="booklet"
 ?`<strong>Downloaded:</strong> ${esc(filename)}<br>It has ${items.length} pages — the front and back of one ${S.paper==="a4"?"A4":"Letter"} sheet. Print at <b>Actual size / 100%</b>, double-sided, <b>flip on short edge</b>, then fold the sheet in half and your 4-page program is finished.`
 :kind==="reading"
 ?`<strong>Downloaded:</strong> ${esc(filename)}<br>The cover first, every page held on a soft background in the design\u2019s own colours — no page numbers, nothing a guest doesn\u2019t need. This one opens on any phone.`
 :`<strong>Downloaded:</strong> ${esc(filename)}<br>4 separate pages at the exact finished size (${S.paper==="a4"?"A5":"5.5 × 8.5 in"}), nothing shrunk. Send this one to a print shop; printing at home, use Print &amp; Fold instead.`);
+deliverFile(blob,filename,{btn:document.querySelector('[data-dl="print"]'),say,
+readyLabel:"🖨 &nbsp;Save the Print PDF to Files",
+readyHTML:"<strong>Your Print PDF is ready.</strong>",
+doneHTML});
 }catch(err){
 say(err&&err.userMessage?err.userMessage:"<strong>This browser couldn't build the PDF directly.</strong> Google Chrome or Microsoft Edge on a computer does it reliably. You can also open “Advanced” below and print straight from the browser.");
 }finally{btns.forEach(b=>b.disabled=false)}}
@@ -2375,8 +2380,10 @@ btns.forEach(b=>b.disabled=true);
 try{
 say("Making your memorial book — a few seconds…");
 const b=await keepsakeBundle(await exportPageCanvases(x=>say(x)));
-saveBlob(b.book,b.bookName);
-say("<strong>Saved:</strong> "+esc(b.bookName)+" ("+(b.book.size/1048576).toFixed(1)+" MB). It is ready to send to family.");
+deliverFile(b.book,b.bookName,{btn:document.querySelector("[data-book]"),say,zipWrap:true,previewLabel:"Open the book first to look at it",
+readyLabel:"💌 &nbsp;Save the book to Files",
+readyHTML:"<strong>Your memorial book is ready</strong> ("+(b.book.size/1048576).toFixed(1)+" MB).",
+doneHTML:"<strong>Saved:</strong> "+esc(b.bookName)+" ("+(b.book.size/1048576).toFixed(1)+" MB). It is ready to send to family."});
 }catch(err){say(err&&err.userMessage?err.userMessage:"<strong>This browser couldn't build the keepsake.</strong> Google Chrome or Microsoft Edge does it reliably — your program is saved here either way.")}
 finally{btns.forEach(b=>b.disabled=false)}}
 function bannerCanvas(cover){ /* the main banner family see first in the chat */
@@ -2412,7 +2419,87 @@ const foot=[t("sdate"),t("venue")].filter(Boolean).join("  ·  ");
 if(foot){let f=34;g.font="italic "+f+"px Georgia,serif";while(g.measureText(foot).width>W-130&&f>20){f--;g.font="italic "+f+"px Georgia,serif"}g.fillText(foot,W/2,1225)}
 else{g.font="italic 34px Georgia,serif";g.fillText("Forever in our hearts",W/2,1225)}
 return c}
+/* ---- iPhone / iPad saving (round 2, real-iPhone tested by the owner) ----
+   Round 1 handed the .html to navigator.share. On a real iPhone that link
+   did not work: iOS restricts which file types Web Share accepts (text/html
+   is refused on some versions, application/zip on others), canShare is
+   absent on older Safari, and the old fallback called window.open after an
+   async build, outside the tap, so Safari could block it.
+   Round 2 therefore does not depend on Web Share at all. First tap builds
+   the file. We then put REAL download links on the page — a genuine anchor
+   the buyer taps themselves, so Safari's own download prompt saves it to
+   Files > Downloads. The memorial book travels inside a ZIP (store-only,
+   written below with no library) because Safari saves a .zip as a file
+   every time, whereas a bare .html may just open inline and never land in
+   Files. In Files, one tap on the ZIP opens it and the book inside is the
+   file to send to family. A second link opens the book itself for a look
+   first. The Print PDF is already a file Safari saves, so it downloads
+   directly with no ZIP. Android/desktop keep the direct download. */
+let _pendingFile=null;
+function isAppleMobile(){
+const ua=navigator.userAgent||"";
+if(/iPhone|iPad|iPod/.test(ua))return true;
+return navigator.platform==="MacIntel"&&(navigator.maxTouchPoints||0)>1}
 function saveBlob(blob,filename){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),8000)}
+/* Store-only ZIP writer (no compression, no library): local header, central
+   directory, end record, CRC-32. One file is all we ever wrap. */
+const _crcTable=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(bytes){let c=0xFFFFFFFF;for(let i=0;i<bytes.length;i++)c=_crcTable[(c^bytes[i])&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+async function zipWrapBlob(blob,innerName){
+const data=new Uint8Array(await blob.arrayBuffer());
+const nameBytes=new TextEncoder().encode(innerName);
+const crc=crc32(data),now=new Date();
+const dosTime=((now.getHours()&31)<<11)|((now.getMinutes()&63)<<5)|((now.getSeconds()>>1)&31);
+const dosDate=(((Math.max(1980,now.getFullYear())-1980)&127)<<9)|(((now.getMonth()+1)&15)<<5)|(now.getDate()&31);
+const local=new DataView(new ArrayBuffer(30));
+local.setUint32(0,0x04034b50,true);local.setUint16(4,20,true);
+local.setUint16(6,0x0800,true); /* UTF-8 filename */
+local.setUint16(8,0,true); /* stored */
+local.setUint16(10,dosTime,true);local.setUint16(12,dosDate,true);
+local.setUint32(14,crc,true);local.setUint32(18,data.length,true);local.setUint32(22,data.length,true);
+local.setUint16(26,nameBytes.length,true);local.setUint16(28,0,true);
+const central=new DataView(new ArrayBuffer(46));
+central.setUint32(0,0x02014b50,true);central.setUint16(4,20,true);central.setUint16(6,20,true);
+central.setUint16(8,0x0800,true);central.setUint16(10,0,true);
+central.setUint16(12,dosTime,true);central.setUint16(14,dosDate,true);
+central.setUint32(16,crc,true);central.setUint32(20,data.length,true);central.setUint32(24,data.length,true);
+central.setUint16(28,nameBytes.length,true);
+central.setUint32(38,0,true); /* external attrs */
+central.setUint32(42,0,true); /* local header offset */
+const end=new DataView(new ArrayBuffer(22));
+end.setUint32(0,0x06054b50,true);
+end.setUint16(8,1,true);end.setUint16(10,1,true);
+end.setUint32(12,46+nameBytes.length,true);
+end.setUint32(16,30+nameBytes.length+data.length,true);
+return new Blob([local.buffer,nameBytes,data,central.buffer,nameBytes,end.buffer],{type:"application/zip"})}
+async function deliverFile(blob,filename,opts){
+opts=opts||{};
+if(!isAppleMobile()){saveBlob(blob,filename);if(opts.say&&opts.doneHTML)opts.say(opts.doneHTML);return}
+const say=opts.say||(()=>{});
+let saveBlobObj=blob,saveName=filename;
+if(opts.zipWrap){
+saveName=filename.replace(/\.html?$/i,"")+".zip";
+try{saveBlobObj=await zipWrapBlob(blob,filename)}
+catch(e){saveBlobObj=blob;saveName=filename}}
+const saveUrl=URL.createObjectURL(saveBlobObj);
+const previewUrl=opts.zipWrap?URL.createObjectURL(blob):null;
+_pendingFile={blob,filename,saveName,saveUrl,previewUrl,opts};
+const btn=opts.btn;
+if(btn){btn.disabled=true;btn.innerHTML="✓ &nbsp;Ready — tap the save button below"}
+const zipNote=opts.zipWrap
+?"<br><br>It saves as a <b>ZIP file</b> — that is how iPhone keeps it safe. Afterwards open the <b>Files</b> app, tap <b>Downloads</b>, tap the ZIP once, and the memorial book inside is the file to send to family on WhatsApp or Mail."
+:"<br><br>Afterwards you will find it in the <b>Files</b> app under <b>Downloads</b>, ready to send to your print shop.";
+say((opts.readyHTML||"<strong>Your file is ready.</strong>")+
+"<br><br><a id=\"iosSaveLink\" class=\"btn gold dlbtn big\" style=\"display:block;text-align:center;text-decoration:none\" href=\""+saveUrl+"\" download=\""+esc(saveName)+"\">⬇ &nbsp;"+esc((opts.readyLabel||"Save to Files").replace(/&nbsp;/g," ").replace(/^[^A-Za-z]+/,"").trim())+"</a><p id=\"iosSaveNote\" class=\"hint\" style=\"margin:8px 0 0\"></p>"+
+"<br>When Safari asks, tap <b>Download</b>."+zipNote+
+(previewUrl?"<br><br><a href=\""+previewUrl+"\" target=\"_blank\" rel=\"noopener\"><b>"+esc(opts.previewLabel||"Open it first to look at it")+"</b></a> — this opens the book itself. To keep it, come back here and use the save button above.":"")+
+"<br><br><span class=\"hint\">If nothing happens when you tap save, open this maker in <b>Safari</b> on the iPhone and tap again — some other iPhone browsers cannot save files.</span>");
+const statusEl=document.querySelector("#dlStatus");
+if(statusEl)statusEl.scrollIntoView({behavior:"smooth",block:"center"});
+const link=document.querySelector("#iosSaveLink");
+if(link)link.addEventListener("click",()=>{
+const note=document.querySelector("#iosSaveNote");
+if(note)note.innerHTML="<strong>Saving…</strong> Safari should now ask — tap <b>Download</b>. Then look in <b>Files → Downloads</b>. If no question appears within a few seconds, tap the save button once more, or open this maker in <b>Safari</b> (not another iPhone browser) and tap save there."})}
 async function copyShareMessage(btn){
 const text=shareMessage();
 try{await navigator.clipboard.writeText(text);
